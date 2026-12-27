@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { resolve as fullPath } from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
 
@@ -41,6 +42,29 @@ async function isRunning(port: number, folder: string): Promise<boolean> {
   }
 }
 
+const isWindows = process.platform === 'win32';
+
+/**
+ * For Windows, where PostgreSQL does not run in a terminal that was opened as Administrator.
+ * `pg_ctl` gives those rights up first. Detached, so that Ctrl+C stops the bot before the database.
+ */
+function control(folder: string, action: 'start' | 'stop', port?: number): Promise<void> {
+  const program = fullPath('node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe');
+  const how = action === 'start' ? ['-l', `${folder}.log`, '-o', `-p ${port}`] : ['-m', 'fast'];
+  const child = spawn(program, [action, '-w', '-D', folder, ...how], {
+    stdio: 'ignore',
+    detached: true,
+    windowsHide: true,
+  });
+  return new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('exit', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`pg_ctl ${action} ended with ${code}, see ${folder}.log`));
+    });
+  });
+}
+
 /** A real PostgreSQL that lives in one folder, so nobody has to install a database. */
 export async function startDatabase(options: {
   folder: string;
@@ -69,14 +93,19 @@ export async function startDatabase(options: {
   });
   try {
     if (!existsSync(`${folder}/PG_VERSION`)) await server.initialise();
-    await server.start();
+    await (isWindows ? control(folder, 'start', port) : server.start());
   } catch (error) {
     console.error(log.join('\n'));
     throw new Error(`The local database did not start. See "إذا لم يعمل" in README.md`, {
       cause: error,
     });
   }
-  return { url: urlOf(port), stop: () => server.stop() };
+  const stop = async () => {
+    if (!isWindows) return server.stop();
+    // Windows may have ended it already, together with the terminal.
+    await control(folder, 'stop').catch(() => undefined);
+  };
+  return { url: urlOf(port), stop };
 }
 
 /** Runs a script of this project, and gives back its exit code. */

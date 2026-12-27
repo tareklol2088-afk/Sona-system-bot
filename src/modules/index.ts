@@ -1,5 +1,6 @@
 import type { ModuleDefinition, ModuleDeps } from '../discord/module.js';
 import { createAliasesModule } from './aliases/module.js';
+import { createColorsModule } from './colors/module.js';
 import { createExampleModule } from './example/module.js';
 import { infoModule } from './info/module.js';
 import { settingsModule } from './settings/module.js';
@@ -10,4 +11,5 @@ export const createModules = (deps: ModuleDeps): ModuleDefinition[] => [
   createAliasesModule(),
   infoModule,
   createExampleModule(deps),
+  createColorsModule(deps),
 ];

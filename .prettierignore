@@ -1,0 +1,6 @@
+dist
+.wrangler
+drizzle
+docs
+package-lock.json
+.data

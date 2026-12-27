@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { palettes, readable } from './palettes.js';
 import { UserError } from '../../core/errors.js';
 import { toLatinDigits } from '../../core/text.js';
 import { createInvocation } from '../../discord/execute.js';
@@ -12,6 +12,24 @@ import { page, preview, keys } from './page.js';
 import type { ColorRepository } from './repository.js';
 import type { Plan, State } from './schema.js';
 import { appearance, titleColor } from './settings.js';
+
+// Keep matching roles on a repeated selection so members retain their colors.
+function replacementTargets(
+  guild: ComponentInvocation['guild'],
+  state: State,
+  key: keyof typeof palettes,
+) {
+  const keep = new Set<string>(palettes[key]);
+  const shown = visible(guild, state.roles);
+  for (const entry of shown) if (!entry.owned) keep.delete(entry.hex);
+  return state.roles
+    .filter((item) => {
+      if (!item.owned) return false;
+      const entry = shown.find((x) => x.id === item.id);
+      return !entry || !keep.delete(entry.hex);
+    })
+    .map((item) => item.id);
+}
 
 export function handlers(
   repo: ColorRepository,
@@ -67,7 +85,7 @@ export function handlers(
       targets,
       members: 0,
       serial: state.revision + 1,
-      tag: randomBytes(9).toString('base64url'),
+
       pending: null,
     };
     checkRoom(ctx.guild, ctx.config, state, plan);
@@ -81,10 +99,20 @@ export function handlers(
       const { plan } = state;
       if (!plan || state.stage !== (resume ? 'paused' : 'preview'))
         throw new UserError('settings.conflict');
-      checkRoom(guild, config, state, plan);
+      const needed = checkRoom(guild, config, state, plan);
+      if (!resume && plan.set && !plan.targets.length && !needed) {
+        const list = visible(guild, state.roles);
+        if (palettes[plan.set].every((color, i) => list[i]?.hex === color))
+          return page(ctx, await repo.save(state, idle));
+      }
       if (!resume && (await affected(guild, plan.targets)) !== plan.members)
         return propose(ctx, state, plan.set, plan.targets);
-      const running = await repo.save(state, { stage: 'running', failure: null, stop: false });
+      const running = await repo.save(state, {
+        stage: 'running',
+        plan: { ...plan, serial: state.revision + 1 },
+        failure: null,
+        stop: false,
+      });
       start(app, guild);
       return page(ctx, running);
     });
@@ -99,6 +127,7 @@ export function handlers(
       const role = findRole(ctx, interaction.values[0]);
       requirePublicRole(ctx, role);
       if (!solid(role)) throw new UserError('colors.solid');
+      if (!readable(hex(role))) throw new UserError('colors.contrast');
       if (
         state.roles.some((r) => r.id === role.id) ||
         visible(guild, state.roles).some((r) => r.hex === hex(role))
@@ -113,12 +142,7 @@ export function handlers(
       const input = ctx.interaction;
       const key = keys.find((k) => input.isStringSelectMenu() && input.values[0] === k);
       if (!key) throw new UserError('settings.conflict');
-      return propose(
-        ctx,
-        state,
-        key,
-        state.roles.filter((r) => r.owned).map((r) => r.id),
-      );
+      return propose(ctx, state, key, replacementTargets(ctx.guild, state, key));
     }),
     change('remove', async (ctx, state) => {
       const value = modalText(ctx.interaction);

@@ -4,7 +4,7 @@ import type { GuildConfig } from '../../core/guild-config/types.js';
 import { isHarmless } from '../../discord/access.js';
 import { refusal } from '../../discord/errors.js';
 import { findRole, publicRoleProblem, rolesLeft } from '../roles/module.js';
-import { palettes } from './palettes.js';
+import { palettes, readable } from './palettes.js';
 import type { ColorItem, Plan, State } from './schema.js';
 import type { ColorRepository } from './repository.js';
 
@@ -29,7 +29,7 @@ export function hex(role: Role) {
 export function visible(guild: Guild, roles: ColorItem[]) {
   return roles.flatMap((item) => {
     const role = lookup(guild, item.id);
-    return role && solid(role) && isHarmless(role) && !role.managed
+    return role && solid(role) && readable(hex(role)) && isHarmless(role) && !role.managed
       ? [{ ...item, role, hex: hex(role) }]
       : [];
   });

@@ -17,7 +17,6 @@ export const planSchema = z.object({
   targets: z.array(roleId).max(249),
   members: z.int().nonnegative(),
   serial: z.int().positive(),
-  tag: z.string().length(12),
   pending: z
     .object({ name: z.string().max(100), hex: z.string().regex(/^#[0-9A-F]{6}$/) })
     .nullable(),

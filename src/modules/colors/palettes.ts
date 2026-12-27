@@ -98,6 +98,11 @@ export function luminance(hex: string): number {
   return 0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5);
 }
 
+export function readable(hex: string): boolean {
+  const y = luminance(hex) + 0.05;
+  return y / (luminance('#313338') + 0.05) >= 3 && 1.05 / y >= 2;
+}
+
 export function digitColor(hex: string) {
   const y = luminance(hex) + 0.05;
   return y / 0.05 >= 1.05 / y ? '#000000' : '#FFFFFF';

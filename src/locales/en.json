@@ -190,5 +190,5 @@
   "colors.discord": "The request failed. Check the roles and try again.",
   "colors.removeNumber": "Color number to remove",
   "colors.one": "Remove color {number} · {role}",
-  "colors.done": "Update completed."
+  "colors.contrast": "Choose a color that is readable on both light and dark Discord backgrounds."
 }

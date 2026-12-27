@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { Guild } from 'discord.js';
 import { Background } from '../../core/background.js';
 import { UserError } from '../../core/errors.js';
@@ -11,7 +12,7 @@ import {
   publicRoleProblem,
   rolesLeft,
 } from '../roles/module.js';
-import { checkPower, current, hex, lookup, visible } from './catalog.js';
+import { checkPower, current, hex, lookup, solid, visible } from './catalog.js';
 import type { ColorRepository } from './repository.js';
 import { palettes } from './palettes.js';
 import type { Plan, State } from './schema.js';
@@ -32,11 +33,12 @@ export function jobs({ client }: ModuleDeps, repo: ColorRepository) {
   ) {
     const t = translator(config.locale);
     const pending = plan.pending ?? {
-      name: t('colors.role', { number: slot + 1, tag: plan.tag }),
+      name: t('colors.role', { number: slot + 1, tag: randomBytes(9).toString('base64url') }),
       hex: color,
     };
     // Record the intended name before POST. A crash can lose the response after Discord created it.
     if (!plan.pending) state = await repo.save(state, { plan: { ...plan, pending } });
+    // Only this attempt knows the random suffix until Discord creates the role.
     const matches = guild.roles.cache.filter((role) => role.name === pending.name);
     const existing = matches.first();
     if (
@@ -45,6 +47,7 @@ export function jobs({ client }: ModuleDeps, repo: ColorRepository) {
         (!plan.pending ||
           existing.permissions.bitfield !== 0n ||
           hex(existing) !== pending.hex ||
+          !solid(existing) ||
           existing.managed ||
           state.roles.some((r) => r.id === existing.id)))
     )

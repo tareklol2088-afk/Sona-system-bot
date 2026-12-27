@@ -67,6 +67,11 @@ it('requires staff, confirms before creating, ignores double clicks and orders o
   await pick(7);
   expect(d.members.get(ids.member)?.roles).toEqual([made[6]?.id]);
   expect(d.requests(/PATCH .*\/members\/\d+$/)).toHaveLength(1);
+  await apply();
+  expect(creates()).toHaveLength(20);
+  expect(d.requests(/PATCH .*\/roles$/)).toHaveLength(1);
+  expect(d.members.get(ids.member)?.roles).toEqual([made[6]?.id]);
+  expect(new Set(made.map((r) => r.name.split(' · ')[1])).size).toBe(20);
   await Promise.all([pick(3), pick(4)]);
   expect(d.members.get(ids.member)?.roles).toHaveLength(1);
   await pick(0);
@@ -75,7 +80,7 @@ it('requires staff, confirms before creating, ignores double clicks and orders o
 
 it('keeps staff roles, counts distinct members and replaces only owned roles', async () => {
   const d = bots.discord;
-  staffRole(0x896755);
+  staffRole(0xb88967);
   paint(ids.topRole, 0x777777);
   d.members.set(ids.member, { roles: [ids.topRole] });
   await bots.createBot().start();
@@ -191,7 +196,9 @@ it('recovers an interrupted POST without making a second role', async () => {
 
 it('blocks unsafe roles and handles a refused request without a retry loop', async () => {
   const d = bots.discord;
+  staffRole(0x896755);
   await bots.createBot().start();
+  expect(textOf(await add(manual))).toContain('أوضح');
   await add(ids.modRole);
   expect((await state())?.roles).toEqual([]);
   d.fail(/POST .*\/roles$/, 403, 50013);

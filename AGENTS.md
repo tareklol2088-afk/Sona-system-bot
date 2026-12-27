@@ -33,7 +33,7 @@ Copy the patterns of `src/modules/example`. It has settings, a settings page wit
 - **Module name:** needs `module.<name>.name` and `module.<name>.description` in both locale files.
 - **Errors that the user can fix:** `throw new UserError('key')`. Let every other error reach the router. Never swallow one.
 - **Buttons:** `customId(module, action, id)`. The id holds only a row number or a revision. The state is in the database.
-- **Roles:** only through `src/modules/roles/module.ts`. A member who picks a role gets it with `publicRoleProblem`, then `requireFree`, then `changeRoles`.
+- **Roles:** only through `src/modules/roles/module.ts`. To make, order and delete roles use `rolesLeft`, `createPublicRole`, `placeBelowBot` and `deletePublicRole`. In tests, `bots.discord.roles` holds every role of the server. A member who picks a role gets it with `publicRoleProblem`, then `requireFree`, then `changeRoles`.
 - **Pictures:** drawn in the worker thread through `src/worker/tasks.ts`, with `Drawing` from `src/ui/drawing.ts`. The input and output are plain data.
 - **Long or timed work:** keep its state in a table and continue it from `sweep`, which runs every 5 seconds and must be safe to repeat. Start slow Discord work with `Background` from `src/core/background.ts`, so that `sweep` returns at once. No `setTimeout`.
 - **Discord events:** `events` in the module definition. Each handler checks by itself that the module is on.

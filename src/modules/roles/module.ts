@@ -1,4 +1,4 @@
-/** Safe ways to give and take roles. Use these, never `member.roles.add` or `remove`. */
+/** Safe ways to make, give and take roles. Use these, never `guild.roles` or `member.roles`. */
 export {
   changeRoles,
   findRole,
@@ -8,3 +8,10 @@ export {
   requireRole,
   roleProblem,
 } from './gate.js';
+export {
+  createPublicRole,
+  deletePublicRole,
+  MAX_GUILD_ROLES,
+  placeBelowBot,
+  rolesLeft,
+} from './public-roles.js';

@@ -221,7 +221,8 @@ export class FakeDiscord {
   ]);
   /** Permissions of each channel. Tests may change them before the bot starts. */
   readonly overwrites = new Map<string, Overwrite[]>([[ids.noHistoryChannel, [hidesHistory]]]);
-  private readonly roles = new Set(ROLES.map(({ id }) => id));
+  /** Every role of the server, also those that the bot made. */
+  readonly roles = new Map(ROLES.map((one) => [one.id, { ...one }]));
   private readonly held: { route: RegExp; until: Promise<void> }[] = [];
   readonly bans = new Set<string>();
   readonly auditLog: object[] = [];
@@ -668,7 +669,7 @@ export class FakeDiscord {
       id: ids.guild,
       name: names.get(ids.guild) ?? 'Test',
       owner_id: '999999999999999999',
-      roles: ROLES.filter(({ id }) => this.roles.has(id)),
+      roles: [...this.roles.values()],
       channels: [
         ids.channel,
         ids.otherChannel,
@@ -768,6 +769,7 @@ export class FakeDiscord {
     if (place[0] === 'bans') return this.ban(method, place[1] ?? '');
     if (path.endsWith('/members')) return this.memberPage(new URLSearchParams(query));
     if (place[0] === 'members') return this.editMember(method, place, body);
+    if (place[0] === 'roles') return this.roleRequest(method, place[1], body);
     if (method === 'PATCH' && /^\/channels\/\d+$/.test(path)) return channel(place[2] ?? '');
     return { ...this.panelMessage(), id: this.id() };
   }
@@ -797,6 +799,38 @@ export class FakeDiscord {
       .filter((one) => one.channel_id === channelId && BigInt(one.id) < before)
       .toReversed()
       .slice(0, Number(params.get('limit') ?? 50));
+  }
+
+  private updateRole(id: string, change: object): object | undefined {
+    const found = this.roles.get(id);
+    if (!found) return undefined;
+    Object.assign(found, change);
+    this.dispatch('GUILD_ROLE_UPDATE', { guild_id: ids.guild, role: found });
+    return found;
+  }
+
+  /** Makes, edits, moves and deletes roles. A new one is at the bottom and moves the others up. */
+  private roleRequest(method: string, id: string | undefined, body: unknown): unknown {
+    if (id) {
+      if (!this.roles.has(id)) return new RestError(404, 10011);
+      if (method === 'PATCH') return this.updateRole(id, body as object);
+      if (method === 'DELETE') this.deleteRole(id);
+      return method === 'DELETE' ? undefined : this.roles.get(id);
+    }
+    if (method === 'PATCH') {
+      for (const { id: moved, position } of body as { id: string; position: number }[]) {
+        this.updateRole(moved, { position });
+      }
+    }
+    if (method !== 'POST') return [...this.roles.values()];
+    if (this.roles.size >= 250) return new RestError(400, 30005);
+    for (const [other, { position }] of this.roles) {
+      if (position > 0) this.updateRole(other, { position: position + 1 });
+    }
+    const made = { ...role(this.id(), 1, 0n), ...(body as object) };
+    this.roles.set(made.id, made);
+    this.dispatch('GUILD_ROLE_CREATE', { guild_id: ids.guild, role: made });
+    return made;
   }
 
   private editOverwrite(method: string, channelId: string, id: string, body: Overwrite) {

@@ -89,7 +89,7 @@ export function commands({ db, worker }: ModuleDeps, repo: ColorRepository) {
       t('colors.chosen', { number }) + (hidden ? '\n' + t('colors.hidden') : ''),
     );
   };
-  const choose: Command<number> = {
+  const choose: Command<{ number: number }> = {
     name: 'color',
     description: 'command.color',
     botPermissions: ['ManageRoles'],
@@ -98,16 +98,16 @@ export function commands({ db, worker }: ModuleDeps, repo: ColorRepository) {
         describe(o.setName('number'), 'option.colorNumber').setRequired(true).setMinValue(0),
       );
     },
-    readSlash: ({ options }) => options.getInteger('number', true),
+    readSlash: ({ options }) => ({ number: options.getInteger('number', true) }),
     text: {
       aliases: ['لون'],
       strict: true,
       parse(args) {
         const digits = toLatinDigits(args);
-        return /^\d+$/.test(digits) ? Number(digits) : null;
+        return /^\d+$/.test(digits) ? { number: Number(digits) } : null;
       },
     },
-    run: (ctx, n) => repo.serial.run(ctx.guild.id, () => pick(ctx, n)),
+    run: (ctx, n) => repo.serial.run(ctx.guild.id, () => pick(ctx, n.number)),
   };
   return [show, choose];
 }

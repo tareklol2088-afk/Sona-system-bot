@@ -134,5 +134,9 @@
   "command.example": "مثال: صورة وعداد وزر",
   "example.title": "عنوان الصورة",
   "example.edit": "تعديل العنوان",
-  "example.add": "زيادة"
+  "example.add": "زيادة",
+  "colors.set.soft": "ألوان هادئة",
+  "colors.set.vivid": "ألوان زاهية",
+  "colors.set.earth": "ألوان ترابية دافئة",
+  "colors.set.cool": "ألوان باردة"
 }

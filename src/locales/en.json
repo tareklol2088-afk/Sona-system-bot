@@ -134,5 +134,9 @@
   "command.example": "Example: a picture, a counter and a button",
   "example.title": "Title of the picture",
   "example.edit": "Edit the title",
-  "example.add": "Add one"
+  "example.add": "Add one",
+  "colors.set.soft": "Soft colors",
+  "colors.set.vivid": "Vivid colors",
+  "colors.set.earth": "Warm earth tones",
+  "colors.set.cool": "Cool colors"
 }

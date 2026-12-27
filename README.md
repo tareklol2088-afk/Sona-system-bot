@@ -1,17 +1,3 @@
-# Bot starter
-
-هيكل بوت ديسكورد لبناء ميزتين: **الألوان** ثم **الترحيب والوداع**. المطلوب بالتفصيل في [ROADMAP.md](ROADMAP.md)، وقواعد الكود في [AGENTS.md](AGENTS.md) ويقرؤها Codex وحده.
-
-الريبو خاص. الكود وما يضاف إليه ملك صاحب الريبو، ولا يُنشر ولا يُستخدم في مشروع آخر.
-
-## التشغيل على جهازك
-
-يعمل على Windows وMac وLinux. تحتاج [Node.js](https://nodejs.org) ‏22.12 أو أحدث فقط. قاعدة البيانات تعمل وحدها، بدون Docker وبدون تسطيب.
-
-**1. اعمل بوت تجربة خاص بك** من [Developer Portal](https://discord.com/developers/applications)، ومن صفحة Bot:
-
-- انسخ التوكن من Reset Token.
-- شغّل **Server Members Intent** و**Message Content Intent**. بدونهما لن يعمل البوت.
 
 **2. جهّز المشروع:**
 

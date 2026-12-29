@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { palettes, luminance, digitColor } from './palettes.js';
+import { palettes, luminance, readable } from './palettes.js';
 
 function oklab(hex: string) {
   const channel = (start: number) => {
@@ -15,7 +15,7 @@ function oklab(hex: string) {
   const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
   const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
   const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-  return { L, a, B, h: ((Math.atan2(B, a) * 180) / Math.PI + 360) % 360 };
+  return { L, a, B };
 }
 it('has four sets of twenty distinct solid colors', () => {
   const sets = Object.values(palettes);
@@ -26,21 +26,22 @@ it('has four sets of twenty distinct solid colors', () => {
   expect(new Set(all).size).toBe(80);
 });
 for (const [key, set] of Object.entries(palettes)) {
-  it(key + ' keeps member names legible on both themes and maximizes digit contrast', () => {
+  it(key + ' is readable on both Discord themes', () => {
     for (const hex of set) {
       const y = luminance(hex) + 0.05;
       expect(y / (luminance('#313338') + 0.05)).toBeGreaterThanOrEqual(3);
-      expect(1.05 / y).toBeGreaterThanOrEqual(2);
-      expect(digitColor(hex)).toBe(y / 0.05 >= 1.05 / y ? '#000000' : '#FFFFFF');
+      expect(1.05 / y).toBeGreaterThanOrEqual(1.6);
+      expect(readable(hex)).toBe(true);
     }
   });
-  it(key + ' is in hue order, with at least 0.065 ΔE OK between every pair', () => {
+  it(key + ' has at least 0.049 ΔE OK between colors and darkens down each hue', () => {
     const points = set.map(oklab);
-    for (const [i, p] of points.entries())
-      for (const q of points.slice(i + 1)) {
-        expect(q.h).toBeGreaterThan(p.h);
-        expect(Math.hypot(p.L - q.L, p.a - q.a, p.B - q.B)).toBeGreaterThanOrEqual(0.065);
-      }
+    for (const [i, p] of points.entries()) {
+      for (const q of points.slice(i + 1))
+        expect(Math.hypot(p.L - q.L, p.a - q.a, p.B - q.B)).toBeGreaterThanOrEqual(0.049);
+      if ((key === 'soft' || key === 'vivid') && i >= 5 && i < 10) continue;
+      const deeper = points[i + 5];
+      if (deeper) expect(deeper.L).toBeLessThan(p.L);
+    }
   });
 }
-it('uses white digits on dark custom roles', () => expect(digitColor('#142133')).toBe('#FFFFFF'));

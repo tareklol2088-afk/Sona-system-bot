@@ -42,6 +42,22 @@ export async function current(repo: ColorRepository, guild: Guild) {
 export function checkPower(guild: Guild) {
   if (!guild.members.me?.permissions.has('ManageRoles')) throw new UserError('colors.permission');
 }
+export function recoverableRole(guild: Guild, { roles, plan }: State, color: string) {
+  const pending = plan?.pending;
+  if (pending?.hex !== color || pending.attemptedAt === undefined) return undefined;
+  const earliest = pending.attemptedAt - 60_000;
+  return guild.roles.cache.find(
+    (role) =>
+      role.name === pending.name &&
+      role.createdTimestamp >= earliest &&
+      role.permissions.bitfield === 0n &&
+      !role.managed &&
+      solid(role) &&
+      hex(role) === color &&
+      !roles.some((item) => item.id === role.id),
+  );
+}
+
 export function checkRoom(guild: Guild, config: GuildConfig, state: State, plan: Plan) {
   const removing = state.roles.filter((r) => plan.targets.includes(r.id) && r.owned);
   for (const item of removing) {
@@ -59,24 +75,21 @@ export function checkRoom(guild: Guild, config: GuildConfig, state: State, plan:
     ? palettes[plan.set].filter((h) => !kept.some((item) => item.hex === h)).length
     : 0;
   if (needed || removing.length) checkPower(guild);
-  const free = rolesLeft(guild) + removing.length;
+  const pending = plan.pending?.hex;
+  const recovering =
+    pending &&
+    plan.set &&
+    palettes[plan.set].some((color) => color === pending) &&
+    recoverableRole(guild, state, pending);
+  const free = rolesLeft(guild) + removing.length + (recovering ? 1 : 0);
   if (needed > free) throw new UserError('colors.limit', { needed, free });
   return needed;
 }
 
-// Count each affected member once, including members outside the gateway cache.
 export async function affected(guild: Guild, targets: string[]) {
   if (!targets.length) return 0;
-  let after: string | undefined;
-  let count = 0;
-  for (;;) {
-    const page = await guild.members
-      .list({ after, limit: 1000, cache: false })
-      .catch((e: unknown) => {
-        throw refusal(e);
-      });
-    count += page.filter((m) => m.roles.cache.hasAny(...targets)).size;
-    if (page.size < 1000) return count;
-    after = page.lastKey();
-  }
+  const counts = await guild.roles.fetchMemberCounts().catch((error: unknown) => {
+    throw refusal(error);
+  });
+  return targets.reduce((total, id) => total + (counts.get(id) ?? 0), 0);
 }

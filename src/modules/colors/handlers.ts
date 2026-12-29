@@ -85,7 +85,6 @@ export function handlers(
       targets,
       members: 0,
       serial: state.revision + 1,
-
       pending: null,
     };
     checkRoom(ctx.guild, ctx.config, state, plan);
@@ -105,8 +104,6 @@ export function handlers(
         if (palettes[plan.set].every((color, i) => list[i]?.hex === color))
           return page(ctx, await repo.save(state, idle));
       }
-      if (!resume && (await affected(guild, plan.targets)) !== plan.members)
-        return propose(ctx, state, plan.set, plan.targets);
       const running = await repo.save(state, {
         stage: 'running',
         plan: { ...plan, serial: state.revision + 1 },

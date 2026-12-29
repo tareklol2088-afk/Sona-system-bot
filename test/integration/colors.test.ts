@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { find, setupBots } from '../support/bots.js';
 import { ids, textOf } from '../support/fake-discord.js';
 import { palettes } from '../../src/modules/colors/palettes.js';
+import { InteractionResponseType } from 'discord.js';
 import { WorkerThread } from '../../src/worker/worker-thread.js';
 
 const bots = setupBots();
@@ -9,6 +10,8 @@ const page = () => bots.discord.press('colors:page:');
 const action = async (key: string) => find(await page(), 'colors:' + key + ':');
 const preview = async (key = 'soft') => bots.discord.select(await action('set'), [key]);
 const confirm = async () => find(await preview(), 'colors:confirm');
+const memberCounts = () => bots.discord.requests(/GET .*\/roles\/member-counts$/);
+const firstColor = Number('0x' + palettes.soft[0].slice(1));
 const pick = (value: number) =>
   bots.discord.command('color', [{ name: 'number', type: 4, value }], ids.member);
 const picture = () => bots.discord.command('colors', [], ids.member);
@@ -29,12 +32,12 @@ function paint(id: string, color: number) {
 }
 // The fake resolves built-in roles from its static fixtures. Use a guild-specific role.
 const manual = String(BigInt(ids.plainRole) * 2n);
-function staffRole(color: number) {
+function staffRole(color: number, name?: string) {
   const d = bots.discord;
   const original = d.roles.get(ids.plainRole);
   if (!original) throw new Error('Missing role');
   d.roles.delete(ids.plainRole);
-  d.roles.set(manual, { ...original, id: manual });
+  d.roles.set(manual, { ...original, id: manual, name: name ?? original.name });
   d.members.set(ids.target, { roles: [manual] });
   paint(manual, color);
 }
@@ -71,14 +74,14 @@ it('requires staff, confirms before creating, ignores double clicks and orders o
   expect(creates()).toHaveLength(20);
   expect(d.requests(/PATCH .*\/roles$/)).toHaveLength(1);
   expect(d.members.get(ids.member)?.roles).toEqual([made[6]?.id]);
-  expect(new Set(made.map((r) => r.name.split(' · ')[1])).size).toBe(20);
+  expect(made.map((r) => r.name)).toEqual(palettes.soft.map((_, i) => 'لون ' + (i + 1)));
   await Promise.all([pick(3), pick(4)]);
   expect(d.members.get(ids.member)?.roles).toHaveLength(1);
   await pick(0);
   expect(d.members.get(ids.member)?.roles).toEqual([]);
 });
 
-it('keeps staff roles, counts distinct members and replaces only owned roles', async () => {
+it('keeps staff roles, counts role assignments and replaces only owned roles', async () => {
   const d = bots.discord;
   staffRole(0xb88967);
   paint(ids.topRole, 0x777777);
@@ -90,15 +93,17 @@ it('keeps staff roles, counts distinct members and replaces only owned roles', a
   await apply();
   expect(d.roles.has(manual)).toBe(true);
   await pick(2);
+  const selected = [...d.roles.values()].filter((r) => /^لون [12]$/.test(r.name));
+  d.members.set(ids.member, { roles: selected.map((r) => r.id) });
   const review = await preview('earth');
   expect(textOf(review)).toContain('سيُزال 20');
-  expect(textOf(review)).toContain('يستخدمها 1');
+  expect(textOf(review)).toContain('الرولات 2');
   await d.press(find(review, 'colors:confirm'));
   await wait();
+  expect(memberCounts()).toHaveLength(1);
+  expect(d.requests(/GET .*\/members$/)).toHaveLength(0);
   expect(d.roles.size).toBe(28);
-  expect(
-    d.requests(/DELETE .*\/roles\/\d+$/).filter((c) => !c.path.includes('members')),
-  ).toHaveLength(20);
+  expect(d.requests(/DELETE .*\/guilds\/\d+\/roles\/\d+$/)).toHaveLength(20);
   const all = await d.press(await action('all'));
   expect(textOf(all)).toContain('سيُزال 21');
   await d.press(find(all, 'colors:confirm'));
@@ -110,19 +115,25 @@ it('keeps staff roles, counts distinct members and replaces only owned roles', a
 
 it('stops after a slow request, checkpoints it and resumes after restarting', async () => {
   const d = bots.discord;
+  staffRole(0xb88967);
   const bot = bots.createBot();
   await bot.start();
+  await add(manual);
   const id = await confirm();
   const release = d.hold(/POST .*\/roles$/);
   try {
     const running = await d.press(id);
     await vi.waitFor(() => expect(creates()).toHaveLength(1));
+    const board = await picture();
+    expect(board.files['colors.png']).toBeTruthy();
+    expect(textOf(board)).toContain('لاختيار لون: `/color 5`\nلإزالة لونك: `/color 0`');
+    expect(textOf(await pick(1))).toContain('يجري');
     await d.press(find(running, 'colors:stop'));
   } finally {
     release();
   }
   await wait('paused');
-  expect((await state())?.roles).toHaveLength(1);
+  expect((await state())?.roles).toHaveLength(2);
   await bot.stop();
   await bots.createBot().start();
   await d.press(await action('resume'));
@@ -130,14 +141,18 @@ it('stops after a slow request, checkpoints it and resumes after restarting', as
   expect(creates()).toHaveLength(20);
 });
 
-it('refuses a full server before applying', async () => {
+function fillRoles(limit: number) {
   const d = bots.discord;
   const sample = d.roles.get(ids.plainRole);
   if (!sample) throw new Error('Missing role');
-  while (d.roles.size < 231) {
+  while (d.roles.size < limit) {
     const id = String(BigInt(ids.plainRole) + BigInt(d.roles.size));
     d.roles.set(id, { ...sample, id, position: d.roles.size });
   }
+}
+
+it('refuses a full server before applying', async () => {
+  fillRoles(231);
   await bots.createBot().start();
   expect(textOf(await preview())).toContain('19');
   expect(creates()).toHaveLength(0);
@@ -157,7 +172,7 @@ it('invalidates cached pictures after title edits and role deletion', async () =
     const modal = await d.press(await action('title'));
     await d.submit(modal.body.data.custom_id, 'أسماء الأعضاء');
     expect((await picture()).files).not.toEqual(before.files);
-    const role = [...d.roles.values()].find((r) => r.colors.primary_color === 0xbd787e);
+    const role = [...d.roles.values()].find((r) => r.colors.primary_color === firstColor);
     if (!role) throw new Error('Missing color');
     d.deleteRole(role.id);
     await vi.waitFor(async () => expect((await state())?.roles).toHaveLength(19));
@@ -168,8 +183,9 @@ it('invalidates cached pictures after title edits and role deletion', async () =
     draw.mockRestore();
   }
 });
-it('recovers an interrupted POST without making a second role', async () => {
+it('recovers an interrupted POST and ignores an unrelated old matching role', async () => {
   const d = bots.discord;
+  staffRole(firstColor, 'لون 1');
   const bot = bots.createBot();
   await bot.start();
   const release = d.hold(/POST .*\/roles$/);
@@ -192,6 +208,8 @@ it('recovers an interrupted POST without making a second role', async () => {
   expect(d.roles.size).toBe(28);
   expect(creates()).toHaveLength(39);
   expect((await state())?.roles).toContainEqual(first[0]);
+  expect((await state())?.roles).not.toContainEqual({ id: manual, owned: true });
+  expect(d.roles.has(manual)).toBe(true);
 });
 
 it('blocks unsafe roles and handles a refused request without a retry loop', async () => {
@@ -216,7 +234,7 @@ it('blocks unsafe roles and handles a refused request without a retry loop', asy
 
 it('keeps an existing color, supports aliases and confirms removing one', async () => {
   const d = bots.discord;
-  staffRole(0xbd787e);
+  staffRole(firstColor);
   await bots.configure('aliases', { cooldownSeconds: 0 });
   await bots.createBot().start();
   await add(manual);
@@ -236,13 +254,11 @@ it('keeps an existing color, supports aliases and confirms removing one', async 
   await vi.waitFor(() => expect(d.members.get(ids.member)?.roles).toEqual([manual]));
   const modal = await d.press(await action('remove'));
   const review = await d.submit(modal.body.data.custom_id, '1');
-  expect(textOf(review)).toContain('يستخدمها 2');
+  expect(textOf(review)).toContain('الرولات 2');
   d.message('لون ٠');
   await vi.waitFor(() => expect(d.members.get(ids.member)?.roles).toEqual([]));
-  const revised = await d.press(find(review, 'colors:confirm'));
-  expect(textOf(revised)).toContain('يستخدمها 1');
-  expect((await state())?.roles).toHaveLength(20);
-  await d.press(find(revised, 'colors:confirm'));
+  await d.press(find(review, 'colors:confirm'));
+  expect(memberCounts()).toHaveLength(1);
   await wait();
   expect(d.roles.has(manual)).toBe(true);
   expect((await state())?.roles).toHaveLength(19);
@@ -255,7 +271,7 @@ it('uses the settings fields, validates title color and rejects a stale title', 
   const initial = await picture();
   const title = await d.press(await action('title'));
   const ink = await d.press(await action('ink'));
-  expect(textOf(await d.submit(ink.body.data.custom_id, 'wrong'))).toContain('#FACC69');
+  expect(textOf(await d.submit(ink.body.data.custom_id, 'wrong'))).toContain('#B79BFF');
   await d.submit(ink.body.data.custom_id, '#FF0011');
   const red = await picture();
   expect(red.files).not.toEqual(initial.files);
@@ -279,16 +295,17 @@ it('does not replace a set on a cancelled or stale confirmation', async () => {
 });
 
 it('rechecks capacity before confirming, including the roles to be replaced', async () => {
+  fillRoles(230);
   const d = bots.discord;
-  const sample = d.roles.get(ids.plainRole);
-  if (!sample) throw new Error('Missing role');
-  while (d.roles.size < 230) {
-    const id = String(BigInt(ids.plainRole) + BigInt(d.roles.size));
-    d.roles.set(id, { ...sample, id, position: d.roles.size });
-  }
   await bots.createBot().start();
   await apply();
   expect(d.roles.size).toBe(250);
-  const plan = await preview('cool');
-  expect(textOf(plan)).toContain('سيُزال 20');
+  const release = d.hold(/GET .*\/roles\/member-counts$/);
+  const pending = preview('cool');
+  const deferred = () =>
+    d
+      .requests(/POST .*\/interactions\//)
+      .some(({ body }) => body.type === InteractionResponseType.DeferredMessageUpdate);
+  await vi.waitFor(() => expect(deferred()).toBe(true), { timeout: 4000 }).finally(release);
+  expect(textOf(await pending)).toContain('سيُزال 20');
 });

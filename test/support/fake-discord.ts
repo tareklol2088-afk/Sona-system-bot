@@ -598,7 +598,9 @@ export class FakeDiscord {
     for (;;) {
       const answer = this.calls.find(({ path }) => path.includes(`/interactions/${id}/`));
       // A slow command first says that it needs time. The real answer comes later.
-      const late = answer?.body.type === InteractionResponseType.DeferredChannelMessageWithSource;
+      const late =
+        answer?.body.type === InteractionResponseType.DeferredChannelMessageWithSource ||
+        answer?.body.type === InteractionResponseType.DeferredMessageUpdate;
       const edit = new RegExp(`/webhooks/.*/token-${id}/`);
       const final = late ? this.calls.find(({ path }) => edit.test(path)) : answer;
       if (final) return final;
@@ -769,6 +771,12 @@ export class FakeDiscord {
     if (place[0] === 'bans') return this.ban(method, place[1] ?? '');
     if (path.endsWith('/members')) return this.memberPage(new URLSearchParams(query));
     if (place[0] === 'members') return this.editMember(method, place, body);
+    if (method === 'GET' && place[0] === 'roles' && place[1] === 'member-counts') {
+      const counts: Record<string, number> = {};
+      for (const { roles } of this.members.values())
+        for (const id of roles) counts[id] = (counts[id] ?? 0) + 1;
+      return counts;
+    }
     if (place[0] === 'roles') return this.roleRequest(method, place[1], body);
     if (method === 'PATCH' && /^\/channels\/\d+$/.test(path)) return channel(place[2] ?? '');
     return { ...this.panelMessage(), id: this.id() };
@@ -827,7 +835,7 @@ export class FakeDiscord {
     for (const [other, { position }] of this.roles) {
       if (position > 0) this.updateRole(other, { position: position + 1 });
     }
-    const made = { ...role(this.id(), 1, 0n), ...(body as object) };
+    const made = { ...role(snowflake(), 1, 0n), ...(body as object) };
     this.roles.set(made.id, made);
     this.dispatch('GUILD_ROLE_CREATE', { guild_id: ids.guild, role: made });
     return made;

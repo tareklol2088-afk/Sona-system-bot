@@ -48,3 +48,17 @@ Copy the patterns of `src/modules/example`. It has settings, a settings page wit
 - Mentions do not ping unless the message opts in for exactly one member.
 - Files stay under 300 lines.
 - Every behaviour in `ROADMAP.md`, and every hard case, has a test.
+
+## Design
+
+- Colors come from `theme` only. Never write a color code in a card, except the member colors.
+- Use an aligned grid, equal margins and one accent color. Avoid emoji, decorations without a purpose and childish styling.
+- After changing a picture, render it with real data and inspect it at full size and at 350 px wide. Check long Arabic names, few items and many items. Fix visual issues before sharing it.
+- In Arabic text, put at most one command on each line, at the end.
+
+## Work
+
+- Before finishing, review the diff for double clicks, interrupted jobs, missing permissions, deleted roles, very large servers and needless requests.
+- Every fixed bug gets a test that fails without the fix.
+- Keep unused code, duplicate helpers and comments that repeat the code out of the diff.
+- Work on a branch and open a pull request. Never push to `main`. Done means that `npm run check` passes and CI is green.

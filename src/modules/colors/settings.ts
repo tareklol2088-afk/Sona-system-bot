@@ -10,7 +10,7 @@ const schema = z.object({
 });
 export const settings: ModuleSettings<z.infer<typeof schema>> = {
   schema,
-  defaults: { title: '', titleColor: '#FACC69', shape: 'round', background: 'theme' },
+  defaults: { title: '', titleColor: '#B79BFF', shape: 'round', background: 'theme' },
   version: 1,
   enabledByDefault: true,
 };

@@ -18,7 +18,11 @@ export const planSchema = z.object({
   members: z.int().nonnegative(),
   serial: z.int().positive(),
   pending: z
-    .object({ name: z.string().max(100), hex: z.string().regex(/^#[0-9A-F]{6}$/) })
+    .object({
+      name: z.string().max(100),
+      hex: z.string().regex(/^#[0-9A-F]{6}$/),
+      attemptedAt: z.int().positive().optional(),
+    })
     .nullable(),
 });
 export type Plan = z.infer<typeof planSchema>;

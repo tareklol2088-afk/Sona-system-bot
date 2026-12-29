@@ -15,18 +15,21 @@ if (!GlobalFonts.registerFromPath(CAIRO, 'Cairo')) throw new Error(`No font at $
 const FONTS = 'Cairo, "DejaVu Sans", "Noto Color Emoji", sans-serif';
 
 export const theme = {
-  panel: '#0D0B08',
-  inset: '#12100D',
-  stroke: '#74461D',
-  line: '#9D581A',
-  accent: '#C97724',
-  gold: '#EEAA4D',
-  bright: '#FACC69',
-  text: '#F4F7FB',
-  muted: '#B99A73',
-  dim: '#8A6C47',
-  green: '#17B86A',
-  red: '#C24545',
+  panel: '#11121C',
+  inset: '#181A27',
+  stroke: '#3A3363',
+  line: '#5A36C9',
+  accent: '#7C4DF3',
+  soft: '#9D7BFA',
+  bright: '#B79BFF',
+  text: '#F1F1F8',
+  muted: '#B3B5CA',
+  dim: '#898CA6',
+  green: '#3ECF8E',
+  red: '#F2555A',
+  base: '#07080F',
+  digit: '#0D0E18',
+  white: '#FFFFFF',
 } as const;
 
 type Gradient = ReturnType<SKRSContext2D['createLinearGradient']>;
@@ -131,7 +134,6 @@ export class Drawing {
     ctx.restore();
   }
 
-  /** The panel at the top, with a gold edge that follows its corners. */
   header(height: number): void {
     const { ctx } = this;
     const area = [44, 42, this.width - 88, height] as const;
@@ -140,12 +142,12 @@ export class Drawing {
     ctx.beginPath();
     ctx.roundRect(...area, 30);
     ctx.clip();
-    ctx.fillStyle = this.gold(area[0], area[2]);
+    ctx.fillStyle = this.shine(area[0], area[2]);
     ctx.fillRect(area[0], area[1], area[2], 7);
     ctx.restore();
   }
 
-  gold(x: number, width: number): Gradient {
+  shine(x: number, width: number): Gradient {
     const gradient = this.ctx.createLinearGradient(x, 0, x + width, 0);
     gradient.addColorStop(0, theme.accent);
     gradient.addColorStop(0.5, theme.bright);
@@ -162,7 +164,7 @@ export class Drawing {
 
   chip(area: readonly [number, number, number, number], label: string, color: string): void {
     const [x, y, width, height] = area;
-    this.box(area, height / 2, 'rgba(238,170,77,0.10)', { color, width: 1.5 });
+    this.box(area, height / 2, 'rgba(124,77,243,0.14)', { color, width: 1.5 });
     const size = height > 40 ? 20 : 17;
     const style = { size, minSize: size - 4, color: theme.text, align: 'center' } as const;
     this.text(label, x + width / 2, y + height / 2 + size * 0.36, {
@@ -174,7 +176,7 @@ export class Drawing {
   /** A round picture, or the first letter of the name if there is none. */
   avatar(image: Image | null, x: number, y: number, radius: number, name: string): void {
     const { ctx } = this;
-    this.dot(x, y, radius, '#090806');
+    this.dot(x, y, radius, theme.base);
     ctx.lineWidth = Math.max(3, radius / 15);
     ctx.strokeStyle = theme.bright;
     ctx.stroke();
@@ -199,15 +201,15 @@ export class Drawing {
   private background(): void {
     const { ctx, width, height } = this;
     const base = ctx.createLinearGradient(0, 0, width, height);
-    base.addColorStop(0, '#070504');
-    base.addColorStop(0.42, '#140904');
-    base.addColorStop(1, '#2A1004');
+    base.addColorStop(0, theme.base);
+    base.addColorStop(0.42, '#0E0C1C');
+    base.addColorStop(1, '#1D1242');
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, width, height);
-    this.glow(170, 108, 190, 'rgba(201,119,36,0.16)');
-    this.glow(width - 180, height - 200, 250, 'rgba(238,170,77,0.09)');
-    this.wave(178, 'rgba(238,170,77,0.18)');
-    this.wave(height - 290, 'rgba(157,88,26,0.18)');
+    this.glow(170, 108, 190, 'rgba(124,77,243,0.20)');
+    this.glow(width - 180, height - 200, 250, 'rgba(183,155,255,0.10)');
+    this.wave(178, 'rgba(183,155,255,0.14)');
+    this.wave(height - 290, 'rgba(124,77,243,0.18)');
   }
 
   private glow(x: number, y: number, radius: number, color: string): void {

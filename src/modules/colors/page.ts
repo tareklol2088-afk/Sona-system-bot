@@ -32,7 +32,9 @@ export function page({ guild, t, config }: Invocation, state: State): View {
             size: set.length,
           }),
           state.stop ? t('colors.stopping') : '',
-          state.failure ? t(`colors.${state.failure}`) : '',
+          state.failure
+            ? t(`colors.${state.failure === 'uncertain' ? 'discord' : state.failure}`)
+            : '',
         ]
           .filter(Boolean)
           .join('\n'),

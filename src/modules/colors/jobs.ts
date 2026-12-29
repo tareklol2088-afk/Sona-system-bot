@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import type { Guild } from 'discord.js';
 import { Background } from '../../core/background.js';
 import { UserError } from '../../core/errors.js';
@@ -12,7 +11,7 @@ import {
   publicRoleProblem,
   rolesLeft,
 } from '../roles/module.js';
-import { checkPower, current, hex, lookup, solid, visible } from './catalog.js';
+import { checkPower, current, lookup, recoverableRole, visible } from './catalog.js';
 import type { ColorRepository } from './repository.js';
 import { palettes } from './palettes.js';
 import type { Plan, State } from './schema.js';
@@ -32,34 +31,22 @@ export function jobs({ client }: ModuleDeps, repo: ColorRepository) {
     color: string,
   ) {
     const t = translator(config.locale);
-    const pending = plan.pending ?? {
-      name: t('colors.role', { number: slot + 1, tag: randomBytes(9).toString('base64url') }),
-      hex: color,
-    };
-    // Record the intended name before POST. A crash can lose the response after Discord created it.
-    if (!plan.pending) state = await repo.save(state, { plan: { ...plan, pending } });
-    // Only this attempt knows the random suffix until Discord creates the role.
-    const matches = guild.roles.cache.filter((role) => role.name === pending.name);
-    const existing = matches.first();
-    if (
-      matches.size > 1 ||
-      (existing &&
-        (!plan.pending ||
-          existing.permissions.bitfield !== 0n ||
-          hex(existing) !== pending.hex ||
-          !solid(existing) ||
-          existing.managed ||
-          state.roles.some((r) => r.id === existing.id)))
-    )
-      throw new UserError('colors.uncertain');
-    if (!existing && !rolesLeft(guild)) throw new UserError('colors.capacity');
-    const role =
-      existing ??
-      (await createPublicRole(
+    let role = recoverableRole(guild, state, color);
+    if (!role) {
+      if (!rolesLeft(guild)) throw new UserError('colors.capacity');
+      const pending = {
+        name: t('colors.role', { number: slot + 1 }),
+        hex: color,
+        attemptedAt: Date.now(),
+      };
+      // The POST can succeed even if a crash loses its response.
+      state = await repo.save(state, { plan: { ...plan, pending } });
+      role = await createPublicRole(
         guild,
         { name: pending.name, color: Number('0x' + pending.hex.slice(1)) },
         t('colors.reason'),
-      ));
+      );
+    }
     await repo.save(state, {
       roles: [...state.roles, { id: role.id, owned: true }],
       plan: { ...plan, pending: null },
@@ -92,9 +79,9 @@ export function jobs({ client }: ModuleDeps, repo: ColorRepository) {
       checkPower(guild);
       const set: readonly string[] = palettes[plan.set];
       const list = visible(guild, roles);
-      const slot = plan.pending
-        ? set.indexOf(plan.pending.hex)
-        : set.findIndex((h) => !list.some((x) => x.hex === h));
+      const pendingSlot = plan.pending ? set.indexOf(plan.pending.hex) : -1;
+      const slot =
+        pendingSlot >= 0 ? pendingSlot : set.findIndex((h) => !list.some((x) => x.hex === h));
       if (slot >= 0) {
         const color = set[slot];
         if (!color) throw new Error('Unknown palette slot');
@@ -131,13 +118,9 @@ export function jobs({ client }: ModuleDeps, repo: ColorRepository) {
           const failure =
             key === 'colors.capacity'
               ? 'capacity'
-              : key === 'colors.uncertain'
-                ? 'uncertain'
-                : key === 'discord.forbidden' ||
-                    key === 'colors.permission' ||
-                    key === 'role.tooHigh'
-                  ? 'permission'
-                  : 'discord';
+              : key === 'discord.forbidden' || key === 'colors.permission' || key === 'role.tooHigh'
+                ? 'permission'
+                : 'discord';
           if (state.stage === 'running')
             await repo.save(state, { stage: 'paused', failure, stop: false });
           if (!key) throw error;

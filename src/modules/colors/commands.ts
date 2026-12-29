@@ -25,7 +25,7 @@ export function commands({ db, worker }: ModuleDeps, repo: ColorRepository) {
     botPermissions: ['AttachFiles'],
     text: { aliases: ['الوان'], parse: parseNoInput },
     async run({ guild, config, t }) {
-      const state = await repo.serial.run(guild.id, () => current(repo, guild));
+      const state = await repo.get(guild.id);
       const colors = visible(guild, state.roles).map((x) => x.hex);
       if (!colors.length) throw new UserError('colors.empty');
       const style = appearance(config);
@@ -107,7 +107,10 @@ export function commands({ db, worker }: ModuleDeps, repo: ColorRepository) {
         return /^\d+$/.test(digits) ? { number: Number(digits) } : null;
       },
     },
-    run: (ctx, n) => repo.serial.run(ctx.guild.id, () => pick(ctx, n.number)),
+    async run(ctx, n) {
+      if ((await repo.get(ctx.guild.id)).stage === 'running') throw new UserError('colors.busy');
+      return repo.serial.run(ctx.guild.id, () => pick(ctx, n.number));
+    },
   };
   return [show, choose];
 }
